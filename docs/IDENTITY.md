@@ -1,6 +1,6 @@
 # Accounts and social login
 
-The v1.10.0 identity foundation implements the code portion of [#14](https://github.com/injoonH/kokko/issues/14). Public signup is **off by default** until the public player model and launch work in [#15](https://github.com/injoonH/kokko/issues/15)/[#16](https://github.com/injoonH/kokko/issues/16) is ready. Publishing an image neither enables signup nor configures a provider. Real Google/Kakao callbacks must still be checked using the deployment's credentials; automated tests use synthetic providers.
+The v1.10.0 identity foundation implements the code portion of [#14](https://github.com/injoonH/kokko/issues/14). Public signup is **off by default** in Compose. Production has run with it on since 2026-12-05 ([decision 27](DECISIONS.md#27-open-signup-before-launch-checks)). Publishing an image neither enables signup nor configures a provider. Real Google/Kakao callbacks must still be checked using the deployment's credentials; automated tests use synthetic providers.
 
 ## Account contract
 
@@ -54,6 +54,6 @@ The application remains monochrome; Kakao's action uses its prescribed yellow br
 
 `1795132800_public_identity.go` makes the users email field optional. Existing addresses, uniqueness, auth rules, identities, profile/match/rating data and privileges are retained. No replay is required. Before upgrading v1.9.0, make a backup with that image and rehearse restoration/migration on a copy. Downgrade by restoring the old archive with the matching image; an image-only downgrade cannot support accounts without email or Kakao login.
 
-Compose passes both credential pairs and defaults `KOKKO_PUBLIC_SIGNUP` to `false`. Configure only the providers ready for the deployment. Leave the public switch off on the Pi until #15/#16 and actual callback validation are complete. The existing production deployment uses its own proxy/port configuration; add the environment keys without replacing that topology or its data volume.
+Compose passes both credential pairs and defaults `KOKKO_PUBLIC_SIGNUP` to `false`. Configure only the providers ready for the deployment. The Pi sets `KOKKO_PUBLIC_SIGNUP: "true"` directly in its `compose.yaml`; keep that line when changing the image tag. The existing production deployment uses its own proxy/port configuration; add the environment keys without replacing that topology or its data volume.
 
 Tests cover both provider payloads, missing/unverified/conflicting email, forged signup data, identity ownership/conflicts, unfinished signup recovery and session invalidation, idempotent linking/onboarding, suspensions, private-group boundaries, generic unlink protection, and a populated-data migration/backup restore. Mobile tests exercise application redirects and code exchange against a test-only provider, nickname onboarding, group-free profile editing, recovery and linking while retaining the original statistics, conflicts and cancellation. Custom onboarding is limited to ten attempts per account and sixty per server-observed IP per minute; group-invitation attempts retain their separate stricter limit. Proxy/IP configuration and public workload validation remain #16.

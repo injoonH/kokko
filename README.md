@@ -2,7 +2,7 @@
 
 A mobile-first badminton community with global singles/doubles Elo, public match history, mutual friends and quick match entry. Any active participant can record a result and update the rankings immediately.
 
-The public model includes existing match details, player discovery and friends. Google/Kakao signup remains controlled by `KOKKO_PUBLIC_SIGNUP` (default `false`) until real provider callbacks and launch checks in #14/#16 are complete. [Public contract](docs/PUBLIC.md) · [Pi assessment](docs/plans/2026-11-18-public-platform.md)
+The public model includes existing match details, player discovery and friends. Google/Kakao signup is controlled by `KOKKO_PUBLIC_SIGNUP` (default `false`); production has it on since 2026-12-05. [Public contract](docs/PUBLIC.md) · [Pi assessment](docs/plans/2026-11-18-public-platform.md)
 
 The application interface is in Korean. **꼬꼬** is the chicken mascot holding a badminton racket.
 
@@ -71,7 +71,7 @@ Use **친구** to request/accept a relationship. Friends appear first in quick s
 
 History uses 25-game pages; profiles calculate exact totals and 365-day/all-time activity independently. Charts show the most recent 200 filtered games with a visible truncation label; partner/opponent summaries show the 50 most frequent. Explicit day placement is offered for up to 1,000 accepted games/day. Older browser drafts remain on the device; group-scoped drafts can be imported from entry and ambiguous pre-upgrade saves are resolved through the original request before conversion.
 
-Keep `KOKKO_PUBLIC_SIGNUP=false` until launch checks are complete. Back up with the installed image and rehearse the direct-recording upgrade on an isolated restore. [Public contract](docs/PUBLIC.md) · [Identity setup](docs/IDENTITY.md)
+Keep the deployment's `KOKKO_PUBLIC_SIGNUP` value (production: `true`). Back up with the installed image and rehearse the direct-recording upgrade on an isolated restore. [Public contract](docs/PUBLIC.md) · [Identity setup](docs/IDENTITY.md)
 
 ## How Elo works
 
@@ -173,7 +173,7 @@ Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`. The secret stays on
 
 Without these credentials, only Google authentication is disabled. Configure Kakao independently using `KAKAO_CLIENT_ID` (REST API key) and `KAKAO_CLIENT_SECRET`, register the same callback, and enable nickname consent. Read [the complete Google/Kakao setup and linking guide](docs/IDENTITY.md). Automated callbacks use synthetic providers and do not verify live Google or Kakao sign-in.
 
-`KOKKO_PUBLIC_SIGNUP` defaults to `false`. Leave it off on production until the public group and launch phases are complete; `true` enables nickname onboarding on isolated staging. Changing this switch never admits a user into the existing private group.
+`KOKKO_PUBLIC_SIGNUP` defaults to `false`. `true` enables nickname onboarding; production uses `true`. Changing this switch never admits a user into the existing private group.
 
 ## Deployment
 
@@ -181,7 +181,7 @@ The Go server serves both the built frontend and API. Docker builds use digest-p
 
 Before starting production:
 
-1. Configure the intended Google/Kakao providers and `.env`; keep public signup disabled until the coordinated rollout is ready.
+1. Configure the intended Google/Kakao providers and `.env`; enable public signup once the providers work for the deployment.
 2. Generate `PB_ENCRYPTION_KEY` with `openssl rand -hex 16` and put the resulting 32-character key in `.env`. Keep it stable and back it up separately; it is needed for recovery.
 3. Point `kokko.yuwol.dev` at your host and configure TLS and network access for your chosen topology below.
 4. Arrange a separate destination for backup copies.

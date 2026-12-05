@@ -120,7 +120,7 @@ If image-generation tools are unavailable, create an original SVG or another sui
 
 ## 5. Accounts and public profiles
 
-Use configured Google/Kakao login and explicit authenticated linking. Stable provider identities own accounts; matching email never merges them. Signup uses only a chosen public nickname when `KOKKO_PUBLIC_SIGNUP=true`, with no invitation, private group or school-domain requirement. The rollout switch remains false pending real callbacks and launch validation.
+Use configured Google/Kakao login and explicit authenticated linking. Stable provider identities own accounts; matching email never merges them. Signup uses only a chosen public nickname when `KOKKO_PUBLIC_SIGNUP=true`, with no invitation, private group or school-domain requirement. Production has enabled it since 2026-12-05.
 
 Anyone can read public standings, profiles and accepted match details, including existing history. Expose only approved public fields. Active status and current service-admin privileges are checked server-side for authenticated actions; route guards are supplementary. Never expose emails, provider metadata/tokens, other users' roles, raw audits or private reports/proposals. Public #handles distinguish duplicate nicknames. Ordinary users cannot unlink their only login or set roles/status/rating fields.
 
