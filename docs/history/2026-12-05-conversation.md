@@ -7,3 +7,5 @@ Invitation-free nickname onboarding has existed behind `KOKKO_PUBLIC_SIGNUP` sin
 Off-host backups, account erasure and load measurement remain open in [#16](https://github.com/injoonH/kokko/issues/16). Step 2 of the mobile redesign ([#30](https://github.com/injoonH/kokko/issues/30)) is the next product candidate.
 
 Google then required a privacy policy link before publishing the OAuth app externally. The owner chose the privacy officer and contact email, and asked that deleted players' games stay with an anonymized nickname. v2.5.0 adds `/privacy.html` and links it from login and onboarding. [Decision 28](../DECISIONS.md#28-publish-a-privacy-policy)
+
+After v2.5.0 was deployed, the owner added `https://kokko.yuwol.dev/privacy.html` to Google's Branding page and published the OAuth app. It is now External and In production, so any Google account can sign up.
