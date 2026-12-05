@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-05
+
+### Added
+
+- A Korean privacy policy (개인정보 처리방침) at `/privacy.html`, linked from the login and nickname screens. It lists the collected data, public scope, retention, Cloudflare's overseas processing, the deletion process and the privacy contact. Google needs this URL to publish the OAuth app for external users.
+
+### Deployment
+
+- Production has run with open signup since 2026-12-05: the Pi's `compose.yaml` sets `KOKKO_PUBLIC_SIGNUP: "true"`. Keep that line when changing the image tag. No migration or other environment change.
+
 ## [2.4.0] - 2026-11-27
 
 ### Changed

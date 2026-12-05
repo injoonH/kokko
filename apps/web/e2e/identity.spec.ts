@@ -49,6 +49,20 @@ test("카카오 가입은 이메일과 초대 없이 닉네임만 정한다", as
     path: info.outputPath("mobile-social-login.png"),
     fullPage: true,
   });
+  await expect(
+    page.getByRole("link", { name: "개인정보 처리방침" }),
+  ).toHaveAttribute("href", "/privacy.html");
+  const policy = await page.context().newPage();
+  await policy.goto("/privacy.html");
+  await expect(
+    policy.getByRole("heading", { name: "개인정보 처리방침" }),
+  ).toBeVisible();
+  await expect(policy.getByText("yuwol036@gmail.com")).toBeVisible();
+  await policy.screenshot({
+    path: info.outputPath("mobile-privacy.png"),
+    fullPage: true,
+  });
+  await policy.close();
   await page
     .getByRole("button", { name: "카카오 로그인", exact: true })
     .click();

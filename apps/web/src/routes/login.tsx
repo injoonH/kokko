@@ -69,6 +69,12 @@ function Login() {
           이미 기록이 있나요? 기존 로그인 방법으로 들어온 뒤 설정에서 다른
           계정을 연결해 주세요.
         </p>
+        <a
+          href="/privacy.html"
+          className="mt-3 inline-block text-xs text-muted-foreground underline"
+        >
+          개인정보 처리방침
+        </a>
       </div>
     </main>
   );
