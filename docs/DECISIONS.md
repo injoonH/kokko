@@ -209,3 +209,9 @@ Retain the original author, accepted slot ordering, audit history and cached req
 On December 5, 2026 the owner asked to let anyone sign up without an invitation code. v1.10.0 already implements invitation-free nickname onboarding behind `KOKKO_PUBLIC_SIGNUP`, so no code changed. After a manual backup, the Pi's `compose.yaml` sets it to `true`. This supersedes the earlier rule to keep signup off until staging callbacks (#14) and launch checks (#16) passed. [December 5 summary](history/2026-12-05-conversation.md)
 
 The repository Compose default stays `false` for new deployments. New accounts still get no group membership or initial rating row, and email never merges accounts. Off-host backups, account erasure and load measurement remain open in [#16](https://github.com/injoonH/kokko/issues/16) and now protect real third-party accounts.
+
+## 28. Publish a privacy policy
+
+Google requires a privacy policy link before an OAuth app can serve external users in production. On December 5, 2026 the owner chose the privacy officer and contact shown on `/privacy.html`, and a manual deletion process. v2.5.0 serves the policy as a static page, linked from login and nickname onboarding.
+
+On a deletion request, the operator removes login links, email, the provider name and the profile photo within 10 days. The player's games stay so others' ratings do not change, with the nickname replaced by 탈퇴한 회원. There is no deletion tooling yet; account erasure remains in [#16](https://github.com/injoonH/kokko/issues/16). The policy also discloses Cloudflare as an overseas processor, 5-day request logs and 30 daily backups. Keep it accurate when any of these change.
