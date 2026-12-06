@@ -215,3 +215,9 @@ The repository Compose default stays `false` for new deployments. New accounts s
 Google requires a privacy policy link before an OAuth app can serve external users in production. On December 5, 2026 the owner chose the privacy officer and contact shown on `/privacy.html`, and a manual deletion process. v2.5.0 serves the policy as a static page, linked from login and nickname onboarding.
 
 On a deletion request, the operator removes login links, email, the provider name and the profile photo within 10 days. The player's games stay so others' ratings do not change, with the nickname replaced by 탈퇴한 회원. v2.6.0 adds the operator command `kokko erase USER_ID`, which does exactly this in one transaction and also removes the handle, friendships and blocks and signs out every session. Self-service deletion is not implemented. The policy also discloses Cloudflare as an overseas processor, 5-day request logs and 30 daily backups. Keep it accurate when any of these change.
+
+## 29. Back up to Cloudflare R2
+
+On December 6, 2026 the owner chose Cloudflare R2 for off-host backups. PocketBase's built-in S3 backup storage is configured from `KOKKO_BACKUP_S3_*` environment variables, so no extra host software or schedule is needed. The daily 03:00 KST backup and the 30-copy retention move to a private bucket. The privacy policy discloses Cloudflare as the overseas recipient of the backup files.
+
+The same release adds `KOKKO_TRUSTED_PROXY_HEADER`. On the Pi, Cloudflare Tunnel reaches nginx from `127.0.0.1`. nginx accepts `CF-Connecting-IP` only from that address and overwrites `X-Real-IP`, so PocketBase's per-IP limits apply to each user instead of to everyone at once. [December 6 summary](history/2026-12-06-conversation.md)

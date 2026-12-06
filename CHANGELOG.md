@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-06
+
+### Added
+
+- Off-host backups. With `KOKKO_BACKUP_S3_BUCKET` and the related endpoint and key variables set, the daily and manual backups and the 30-backup retention use S3 storage such as Cloudflare R2 instead of the data volume. The privacy policy now discloses R2 backup storage (effective 2026-12-06).
+- `KOKKO_TRUSTED_PROXY_HEADER` makes PocketBase read the client IP from a header the proxy overwrites, such as `X-Real-IP`. Without it, every user behind the proxy shares one set of per-IP limits, including two logins per three seconds.
+
+### Deployment
+
+- Upgrade to `ghcr.io/injoonh/kokko:v2.7.0` and keep `KOKKO_PUBLIC_SIGNUP: "true"`. Pass the new variables through the Compose `environment` (see `compose.yaml`) and keep the R2 secret in `.env`. With an R2 bucket configured, restore from an archive downloaded from the bucket. Before trusting `X-Real-IP`, have nginx overwrite it from `CF-Connecting-IP` for tunnel traffic only (see the README). No migration.
+
 ## [2.6.0] - 2026-12-06
 
 ### Added

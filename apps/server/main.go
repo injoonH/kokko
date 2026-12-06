@@ -93,6 +93,20 @@ func main() {
 		// PocketBase cron uses the process timezone, explicitly UTC in deployment.
 		settings.Backups.Cron = "0 18 * * *"
 		settings.Backups.CronMaxKeep = 30
+		// Off-host backups (Cloudflare R2 or any S3 storage); unset bucket keeps them local.
+		settings.Backups.S3 = core.S3Config{}
+		if bucket := os.Getenv("KOKKO_BACKUP_S3_BUCKET"); bucket != "" {
+			region := os.Getenv("KOKKO_BACKUP_S3_REGION")
+			if region == "" {
+				region = "auto" // Cloudflare R2
+			}
+			settings.Backups.S3 = core.S3Config{Enabled: true, Bucket: bucket, Region: region, Endpoint: os.Getenv("KOKKO_BACKUP_S3_ENDPOINT"), AccessKey: os.Getenv("KOKKO_BACKUP_S3_ACCESS_KEY"), Secret: os.Getenv("KOKKO_BACKUP_S3_SECRET")}
+		}
+		// Only set this when the proxy overwrites the header with the real client IP.
+		if header := os.Getenv("KOKKO_TRUSTED_PROXY_HEADER"); header != "" {
+			settings.TrustedProxy.Headers = []string{header}
+			settings.TrustedProxy.UseLeftmostIP = false
+		}
 		if err := app.Save(settings); err != nil {
 			return err
 		}
