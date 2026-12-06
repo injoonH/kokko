@@ -84,7 +84,7 @@ func TestRankedApexSlotsAndKoreanRefresh(t *testing.T) {
 	if err := s.EnsureRanked(); err != nil {
 		t.Fatal(err)
 	}
-	mustMatch(t, s, ids[0], create(ids))
+	mustRecord(t, s, ids[0], create(ids))
 	const season = 1
 	total := []int{3600, 3600, 3300, 3200}
 	entries := map[string]ladderEntry{}
@@ -213,9 +213,9 @@ func TestPlayNetworksScopeRanks(t *testing.T) {
 	singles := func(a, b string) Mutation {
 		return Mutation{RequestID: security.RandomString(24), Action: "create", Kind: "singles", Date: "2026-10-12", A: []string{a}, B: []string{b}, ScoreA: 21, ScoreB: 15}
 	}
-	mustMatch(t, s, ids[0], singles(ids[0], ids[1]))
-	mustMatch(t, s, ids[2], singles(ids[2], ids[3]))
-	mustMatch(t, s, ids[2], singles(ids[2], ids[4]))
+	mustRecord(t, s, ids[0], singles(ids[0], ids[1]))
+	mustRecord(t, s, ids[2], singles(ids[2], ids[3]))
+	mustRecord(t, s, ids[2], singles(ids[2], ids[4]))
 	ranks, err := allRankings(s.App, ids[:5], "2026-10-12")
 	if err != nil {
 		t.Fatal(err)
@@ -242,9 +242,6 @@ func TestPlayNetworksScopeRanks(t *testing.T) {
 	if n, rows := board(""); n.Mine || n.Players != 3 || rows != 3 {
 		t.Fatal("visitors should see the largest network", n, rows)
 	}
-	if err := s.EnsureRanked(); err != nil {
-		t.Fatal(err)
-	}
 	season, err := s.SeasonLeaderboard(ids[1], "singles", false, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -252,7 +249,7 @@ func TestPlayNetworksScopeRanks(t *testing.T) {
 	if n := season["network"].(*boardScope); !n.Mine || len(season["rankings"].([]Ranking)) != 2 {
 		t.Fatal("the season board should share the network scope", season)
 	}
-	mustMatch(t, s, ids[0], singles(ids[0], ids[2]))
+	mustRecord(t, s, ids[0], singles(ids[0], ids[2]))
 	if n, rows := board(ids[1]); n.Players != 5 || rows != 5 {
 		t.Fatal("a cross-network game should merge the boards", n, rows)
 	}

@@ -53,6 +53,9 @@ func (s *Service) EnsureRanked() error {
 // Startup reconstructs the derived networks and ladder even after an image
 // rollback that wrote new matches. It never needs to replace a Glicko row.
 func refreshRanked(app core.App, rules *rankRules) error {
+	if rules == nil {
+		return nil
+	}
 	matches, err := loadMatches(app)
 	if err != nil {
 		return err
@@ -65,9 +68,6 @@ func refreshRanked(app core.App, rules *rankRules) error {
 		history, _ := Replay(matches, kind)
 		if err := replaceNetworks(app, kind, history); err != nil {
 			return err
-		}
-		if rules == nil {
-			continue
 		}
 		if err := replaceRanked(app, kind, replayRanked(*rules, matches, history, active)); err != nil {
 			return err
@@ -139,6 +139,9 @@ func replaceRanked(app core.App, kind string, projection rankedProjection) error
 func rebuildRecorded(app core.App, matches []Match, kind string) error {
 	history, ratings := Replay(matches, kind)
 	if err := replaceRatings(app, kind, history, ratings); err != nil {
+		return err
+	}
+	if err := replaceNetworks(app, kind, history); err != nil {
 		return err
 	}
 	rules, err := readRankRules(app)
