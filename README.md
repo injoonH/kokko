@@ -203,14 +203,15 @@ Keep `KOKKO_PUBLIC_URL=https://kokko.yuwol.dev`. Proxy all paths to `http://127.
 
 If nginx also runs in Docker, use a shared private network and a container DNS name instead of `127.0.0.1`; no published backend port is needed in that arrangement.
 
-The current server does not configure trusted proxy headers. To use the real client IP for rate limiting, add the following before `app.Save(settings)` in `apps/server/main.go` and rebuild:
+Without a trusted header, every request appears to come from the proxy, so all users share PocketBase's per-IP limits (for example two logins per three seconds). Have the proxy overwrite `X-Real-IP` with the real client address and set `KOKKO_TRUSTED_PROXY_HEADER=X-Real-IP`. Behind a Cloudflare Tunnel that reaches nginx from `127.0.0.1`, add this to the nginx `location`:
 
-```go
-settings.TrustedProxy.Headers = []string{"X-Real-IP"}
-settings.TrustedProxy.UseLeftmostIP = false
+```nginx
+set_real_ip_from 127.0.0.1;
+real_ip_header CF-Connecting-IP;
+proxy_set_header X-Real-IP $remote_addr;
 ```
 
-Use this only when the proxy overwrites `X-Real-IP` with the actual client address and clients cannot reach the backend directly. Otherwise, all users behind the proxy share its IP-based request limits.
+nginx then trusts `CF-Connecting-IP` only from the tunnel, and other clients cannot forge the forwarded address. Leave the variable unset when clients can reach the backend directly.
 
 ### Direct HTTPS
 
@@ -336,13 +337,7 @@ PocketBase's `/_/` admin page is blocked whenever `KOKKO_PUBLIC_URL` is set. A k
 
 Production runs in UTC. Scheduled ZIP backups run daily at **18:00 UTC / 03:00 KST**, retaining up to **30 scheduled backups**. Local backup archives are not included inside subsequent backup archives.
 
-Backups on the same volume do not protect against host failure. Copy completed archives to separate storage and apply an external retention policy. For example, replace the destination below with your own backup location:
-
-```sh
-mkdir -p /YOUR/SEPARATE/BACKUP/LOCATION
-cid=$(docker compose ps -q app)
-docker cp "$cid:/data/pb_data/backups/." /YOUR/SEPARATE/BACKUP/LOCATION/
-```
+Backups on the same volume do not protect against host failure. Production stores them in Cloudflare R2 instead. Create a private bucket and an R2 API token with Object Read & Write for that bucket, then set `KOKKO_BACKUP_S3_ENDPOINT` (`https://<ACCOUNT_ID>.r2.cloudflarestorage.com`), `KOKKO_BACKUP_S3_BUCKET`, `KOKKO_BACKUP_S3_ACCESS_KEY` and `KOKKO_BACKUP_S3_SECRET` in `.env`. The region defaults to `auto`. On the next start, scheduled and manual backups, and the 30-backup retention, use the bucket instead of `pb_data/backups`. Archives already in `pb_data/backups` are then no longer rotated; delete them once they are more than 30 days old. Leaving the bucket empty returns backups to the volume.
 
 Store the encryption key separately. Settings encryption does not encrypt the entire database or ZIP archive.
 
@@ -362,7 +357,7 @@ docker compose run --rm app restore manual-YYYYMMDD-HHMMSS.zip --yes
 docker compose up -d app
 ```
 
-For an external archive, replace the restore command with:
+For an external archive, such as one downloaded from the R2 bucket, replace the restore command with:
 
 ```sh
 docker compose run --rm -v /ABSOLUTE/PATH/snapshot.zip:/restore.zip:ro app restore /restore.zip --yes
