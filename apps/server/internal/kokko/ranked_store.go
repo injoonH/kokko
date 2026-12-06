@@ -50,8 +50,8 @@ func (s *Service) EnsureRanked() error {
 	})
 }
 
-// Startup reconstructs the derived ladder even after an image rollback that
-// wrote new matches. It never needs to replace a Glicko row.
+// Startup reconstructs the derived networks and ladder even after an image
+// rollback that wrote new matches. It never needs to replace a Glicko row.
 func refreshRanked(app core.App, rules *rankRules) error {
 	if rules == nil {
 		return nil
@@ -66,7 +66,23 @@ func refreshRanked(app core.App, rules *rankRules) error {
 	}
 	for _, kind := range []string{"singles", "doubles"} {
 		history, _ := Replay(matches, kind)
+		if err := replaceNetworks(app, kind, history); err != nil {
+			return err
+		}
 		if err := replaceRanked(app, kind, replayRanked(*rules, matches, history, active)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func replaceNetworks(app core.App, kind string, history []Rating) error {
+	if err := exec(app, "DELETE FROM kokko_networks WHERE kind={:k}", dbx.Params{"k": kind}); err != nil {
+		return err
+	}
+	links := historyNetwork(history)
+	for player := range links {
+		if err := exec(app, "INSERT INTO kokko_networks VALUES({:k},{:p},{:n})", dbx.Params{"k": kind, "p": player, "n": links.find(player)}); err != nil {
 			return err
 		}
 	}
@@ -86,7 +102,7 @@ func rankedActive(app core.App) (map[string]bool, error) {
 }
 
 func replaceRanked(app core.App, kind string, projection rankedProjection) error {
-	for _, table := range []string{"kokko_rank_games", "kokko_rank_entries", "kokko_rank_days"} {
+	for _, table := range []string{"kokko_rank_games", "kokko_rank_entries", "kokko_rank_days", "kokko_rank_apex"} {
 		if err := exec(app, "DELETE FROM "+table+" WHERE kind={:k}", dbx.Params{"k": kind}); err != nil {
 			return err
 		}
@@ -103,10 +119,18 @@ func replaceRanked(app core.App, kind string, projection rankedProjection) error
 			return err
 		}
 	}
+	// Day rows only mark settled dates. Their v2.7 global slot columns stay
+	// empty so an image rollback can rebuild them.
 	for _, day := range projection.Days {
-		if err := exec(app, "INSERT INTO kokko_rank_days VALUES({:s},{:k},{:date},{:c},{:a},{:b})",
-			dbx.Params{"s": day.Season, "k": kind, "date": day.Date, "c": day.Challenger, "a": day.Grandmaster[0], "b": day.Grandmaster[1]}); err != nil {
+		if err := exec(app, "INSERT INTO kokko_rank_days VALUES({:s},{:k},{:date},'','','')",
+			dbx.Params{"s": day.Season, "k": kind, "date": day.Date}); err != nil {
 			return err
+		}
+		for player, tier := range day.Apex {
+			if err := exec(app, "INSERT INTO kokko_rank_apex VALUES({:s},{:k},{:date},{:p},{:t})",
+				dbx.Params{"s": day.Season, "k": kind, "date": day.Date, "p": player, "t": tier}); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -115,6 +139,9 @@ func replaceRanked(app core.App, kind string, projection rankedProjection) error
 func rebuildRecorded(app core.App, matches []Match, kind string) error {
 	history, ratings := Replay(matches, kind)
 	if err := replaceRatings(app, kind, history, ratings); err != nil {
+		return err
+	}
+	if err := replaceNetworks(app, kind, history); err != nil {
 		return err
 	}
 	rules, err := readRankRules(app)

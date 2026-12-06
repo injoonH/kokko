@@ -65,10 +65,46 @@ type RankedGame struct {
 }
 
 type rankedDay struct {
-	Season      int
-	Date        string
-	Challenger  string
-	Grandmaster [2]string
+	Season int
+	Date   string
+	// Apex maps seated players to tier 9 (Challenger) or 8 (Grandmaster).
+	Apex map[string]int
+}
+
+// playNetwork links players through any chain of recorded games. Ratings are
+// only comparable inside one network, so ranks and apex slots stay there.
+// Each root is the smallest player ID in its network.
+type playNetwork map[string]string
+
+func (n playNetwork) find(id string) string {
+	parent, ok := n[id]
+	if !ok {
+		n[id] = id
+		return id
+	}
+	if parent != id {
+		parent = n.find(parent)
+		n[id] = parent
+	}
+	return parent
+}
+
+func (n playNetwork) union(a, b string) {
+	a, b = n.find(a), n.find(b)
+	n[max(a, b)] = min(a, b)
+}
+
+func historyNetwork(history []Rating) playNetwork {
+	links, first := playNetwork{}, map[string]string{}
+	for _, r := range history {
+		if f, ok := first[r.MatchID]; ok {
+			links.union(f, r.PlayerID)
+		} else {
+			first[r.MatchID] = r.PlayerID
+			links.find(r.PlayerID)
+		}
+	}
+	return links
 }
 
 type rankedProjection struct {
@@ -135,14 +171,23 @@ func changeLadder(entry ladderEntry, r Rating, won bool) ladderEntry {
 	return entry
 }
 
-func settleApex(entries map[string]ladderEntry, active map[string]bool, season int, date string) rankedDay {
-	day := rankedDay{Season: season, Date: date}
-	var candidates []ladderEntry
+// Each play network seats one Challenger and two Grandmasters.
+func settleApex(entries map[string]ladderEntry, active map[string]bool, network func(string) string, season int, date string) rankedDay {
+	day := rankedDay{Season: season, Date: date, Apex: map[string]int{}}
+	pools := map[string][]ladderEntry{}
 	for _, entry := range entries {
 		if active[entry.PlayerID] && entry.Games >= placementGames && entry.Points >= grandmasterLP {
-			candidates = append(candidates, entry)
+			n := network(entry.PlayerID)
+			pools[n] = append(pools[n], entry)
 		}
 	}
+	for _, candidates := range pools {
+		seatApex(day.Apex, candidates)
+	}
+	return day
+}
+
+func seatApex(apex map[string]int, candidates []ladderEntry) {
 	slices.SortFunc(candidates, func(a, b ladderEntry) int {
 		if a.Points != b.Points {
 			return b.Points - a.Points
@@ -155,14 +200,13 @@ func settleApex(entries map[string]ladderEntry, active map[string]bool, season i
 		}
 		return strings.Compare(a.PlayerID, b.PlayerID)
 	})
-	if len(candidates) > 0 && candidates[0].Points >= challengerLP {
-		day.Challenger = candidates[0].PlayerID
+	if candidates[0].Points >= challengerLP {
+		apex[candidates[0].PlayerID] = 9
 		candidates = candidates[1:]
 	}
-	for i, entry := range candidates[:min(len(candidates), len(day.Grandmaster))] {
-		day.Grandmaster[i] = entry.PlayerID
+	for _, entry := range candidates[:min(len(candidates), 2)] {
+		apex[entry.PlayerID] = 8
 	}
-	return day
 }
 
 // History is in the same canonical order as the Glicko replay. It already
@@ -176,15 +220,14 @@ func replayRanked(rules rankRules, matches []Match, history []Rating, active map
 	var projection rankedProjection
 	current := map[string]ladderEntry{}
 	previous := map[string]ladderEntry{}
+	links := playNetwork{}
 	season, day := 0, ""
 	for _, r := range history {
 		m := byID[r.MatchID]
-		if m.Date < rules.StartOn {
-			continue
-		}
-		if m.Date != day {
+		if m.Date >= rules.StartOn && m.Date != day {
+			// Settle before this date's games can link networks.
 			if day != "" {
-				projection.Days = append(projection.Days, settleApex(current, active, season, day))
+				projection.Days = append(projection.Days, settleApex(current, active, links.find, season, day))
 			}
 			year := rules.year(m.Date)
 			if year.Number != season {
@@ -195,6 +238,12 @@ func replayRanked(rules rankRules, matches []Match, history []Rating, active map
 				season = year.Number
 			}
 			day = m.Date
+		}
+		for _, p := range slices.Concat(m.A, m.B) {
+			links.union(r.PlayerID, p)
+		}
+		if m.Date < rules.StartOn {
+			continue
 		}
 		entry, ok := current[r.PlayerID]
 		if !ok {
@@ -209,7 +258,7 @@ func replayRanked(rules rankRules, matches []Match, history []Rating, active map
 		current[r.PlayerID] = next
 	}
 	if day != "" {
-		projection.Days = append(projection.Days, settleApex(current, active, season, day))
+		projection.Days = append(projection.Days, settleApex(current, active, links.find, season, day))
 	}
 	for _, row := range current {
 		projection.Entries = append(projection.Entries, row)

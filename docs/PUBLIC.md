@@ -14,7 +14,7 @@ Public standings, player profiles, mutual friends and a temporary quick-match ro
 - The public views show nicknames, avatars, handles, match dates, lineups, scores and rating history. Keep provider details, email, privileges, invitations, stored submissions, reports and audit records private. Keep suspended players in their historical matches and omit them from current standings and new lineups.
 - Friends use requests and acceptance. Friendship is a quick-selection shortcut. Blocking removes the relationship and prevents new shared lineups or friend requests. Past recorded games remain visible under the public rules.
 - Reads are bounded. History, standings and social use 25-item pages, search uses 20, charts use 200 games plus a baseline, and partner and opponent tables show up to 50 each. Day selection, quick selection and today's court support up to 1,000 matches, 100 players and 12 attendees respectively. Profiles calculate exact totals and activity independently of pagination.
-- The public `/leaderboard` shows [season rank](RANKED.md) and lifetime Elo for each discipline. The URL preserves the selected view and discipline. Signed-in viewers can filter to friends with their global positions. New players start at Elo 1,000 and RD 350. Public profiles are in the avatar menu.
+- The public `/leaderboard` shows [season rank](RANKED.md) and lifetime Elo for each discipline within a play network: the viewer's own, or the largest one for visitors and players without games in that discipline. The URL preserves the selected view and discipline. Signed-in viewers can filter to friends within the network, keeping network positions. New players start at Elo 1,000 and RD 350. Public profiles are in the avatar menu.
 
 ## Upgrade to direct recording
 

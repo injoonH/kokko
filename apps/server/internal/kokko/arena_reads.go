@@ -75,7 +75,8 @@ func allRankings(app core.App, ids []string, today string) ([]Ranking, error) {
 	if len(ids) == 0 {
 		return out, nil
 	}
-	query := app.DB().Select("r.*", `CASE WHEN u.status='active' AND r.games>0 THEN 1+(SELECT COUNT(*) FROM kokko_ratings other JOIN users ou ON ou.id=other.player_id WHERE ou.status='active' AND other.kind=r.kind AND other.games>0 AND ROUND(other.rating)>ROUND(r.rating)) ELSE 0 END AS rank`).From("kokko_ratings r").InnerJoin("users u", dbx.NewExp("u.id=r.player_id")).Where(dbx.In("r.player_id", stringsToAny(ids)...))
+	// Elo is only comparable inside a play network, so ranks count there.
+	query := app.DB().Select("r.*", `CASE WHEN u.status='active' AND r.games>0 THEN 1+(SELECT COUNT(*) FROM kokko_ratings other JOIN users ou ON ou.id=other.player_id JOIN kokko_networks onet ON onet.kind=other.kind AND onet.player_id=other.player_id WHERE ou.status='active' AND other.kind=r.kind AND other.games>0 AND onet.network=n.network AND ROUND(other.rating)>ROUND(r.rating)) ELSE 0 END AS rank`).From("kokko_ratings r").InnerJoin("users u", dbx.NewExp("u.id=r.player_id")).LeftJoin("kokko_networks n", dbx.NewExp("n.kind=r.kind AND n.player_id=r.player_id")).Where(dbx.In("r.player_id", stringsToAny(ids)...))
 	if err := query.All(&out); err != nil {
 		return nil, err
 	}
@@ -144,10 +145,17 @@ func (s *Service) Leaderboard(actor, kind string, friends bool, page int) (map[s
 	if page < 0 || page > 1000 {
 		return nil, fail(400, "조회 범위를 확인해 주세요.")
 	}
+	network, err := boardNetwork(s.App, actor, kind)
+	if err != nil {
+		return nil, err
+	}
+	if network == nil {
+		return map[string]any{"profiles": []Profile{}, "rankings": []Ranking{}, "hasMore": false, "page": page}, nil
+	}
 	rows := []struct {
 		ID string `db:"player_id"`
 	}{}
-	params := dbx.Params{"k": kind, "actor": actor, "offset": page * 25}
+	params := dbx.Params{"k": kind, "actor": actor, "offset": page * 25, "network": network.ID}
 	filter := ""
 	if friends {
 		if _, err := member(s.App, actor, false); err != nil {
@@ -155,7 +163,7 @@ func (s *Service) Leaderboard(actor, kind string, friends bool, page int) (map[s
 		}
 		filter = ` AND (r.player_id={:actor} OR EXISTS(SELECT 1 FROM kokko_friendships f WHERE f.status='friends' AND ((f.a={:actor} AND f.b=r.player_id) OR (f.b={:actor} AND f.a=r.player_id))))`
 	}
-	err := s.App.DB().NewQuery(`SELECT r.player_id FROM kokko_ratings r JOIN users u ON u.id=r.player_id WHERE r.kind={:k} AND r.games>0 AND u.status='active'` + filter + ` ORDER BY ROUND(r.rating) DESC,r.player_id LIMIT 26 OFFSET {:offset}`).Bind(params).All(&rows)
+	err = s.App.DB().NewQuery(`SELECT r.player_id FROM kokko_ratings r JOIN users u ON u.id=r.player_id JOIN kokko_networks n ON n.kind=r.kind AND n.player_id=r.player_id WHERE r.kind={:k} AND r.games>0 AND u.status='active' AND n.network={:network}` + filter + ` ORDER BY ROUND(r.rating) DESC,r.player_id LIMIT 26 OFFSET {:offset}`).Bind(params).All(&rows)
 	if err != nil {
 		return nil, err
 	}
@@ -185,7 +193,7 @@ func (s *Service) Leaderboard(actor, kind string, friends bool, page int) (map[s
 		}
 		return strings.Compare(a.PlayerID, b.PlayerID)
 	})
-	return map[string]any{"profiles": players, "rankings": ranks, "hasMore": more, "page": page}, nil
+	return map[string]any{"profiles": players, "rankings": ranks, "hasMore": more, "page": page, "network": network}, nil
 }
 
 // ArenaState is a bounded public snapshot. History is paginated; aggregates,
@@ -407,7 +415,7 @@ func (s *Service) ArenaState(actor string, f Filters, page int, at string, selec
 				}
 				collect(m)
 				pointLineups[m.ID] = m
-				out.Stats.Points = append(out.Stats.Points, Point{ID: m.ID, Date: m.Date, Order: m.Order, Rating: r.After, Delta: r.Delta, Score: strings.TrimSpace(encode(m.ScoreA) + " : " + encode(m.ScoreB))})
+				out.Stats.Points = append(out.Stats.Points, Point{ID: m.ID, Date: m.Date, Order: m.Order, Rating: r.After, Delta: r.Delta, Score: strings.TrimSpace(encode(m.ScoreA) + " : " + encode(m.ScoreB)), Win: slices.Contains(m.A, selected) == (m.ScoreA > m.ScoreB)})
 			}
 			if len(points) > 0 {
 				var m Match

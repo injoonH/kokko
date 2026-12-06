@@ -122,7 +122,7 @@ async function aboveMobileNav(target: Locator) {
     .toBe(true);
 }
 
-test("로그인 없이 기존 경기, 전체 순위와 공개 프로필을 본다", async ({
+test("로그인 없이 기존 경기, 네트워크 순위와 공개 프로필을 본다", async ({
   page,
 }, info) => {
   await page.setViewportSize({ width: 320, height: 740 });
@@ -130,14 +130,15 @@ test("로그인 없이 기존 경기, 전체 순위와 공개 프로필을 본�
   const mobileNav = page.getByRole("navigation", { name: "모바일 메뉴" });
   await expect(mobileNav.getByRole("link")).toHaveText([
     "홈",
-    "전체 순위",
+    "순위",
     "경기 기록",
     "친구",
   ]);
-  await mobileNav.getByRole("link", { name: "전체 순위" }).click();
+  await mobileNav.getByRole("link", { name: "순위", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "전체 복식 순위", exact: true }),
+    page.getByRole("heading", { name: "복식 순위", exact: true }),
   ).toBeVisible();
+  await expect(page.getByText(/^가장 큰 네트워크 · \d+명$/)).toBeVisible();
   await mobileFits(page);
   await page.screenshot({
     path: info.outputPath("mobile-global-leaderboard.png"),
@@ -147,13 +148,13 @@ test("로그인 없이 기존 경기, 전체 순위와 공개 프로필을 본�
   await expect(page).toHaveURL(/\/leaderboard\?kind=singles$/);
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "전체 단식 순위", exact: true }),
+    page.getByRole("heading", { name: "단식 순위", exact: true }),
   ).toBeVisible();
   await page.setViewportSize({ width: 820, height: 920 });
   await expect(
     page
       .getByRole("navigation", { name: "주 메뉴", exact: true })
-      .getByRole("link", { name: "전체 순위" }),
+      .getByRole("link", { name: "순위", exact: true }),
   ).toBeVisible();
   await page.goto("/leaderboard?kind=doubles");
   await mobileFits(page);
@@ -162,7 +163,7 @@ test("로그인 없이 기존 경기, 전체 순위와 공개 프로필을 본�
     fullPage: true,
   });
   await page
-    .getByRole("list", { name: "전체 선수 순위" })
+    .getByRole("list", { name: "선수 순위" })
     .getByRole("link")
     .first()
     .click();
@@ -219,10 +220,11 @@ test("내 대시보드, 기간 필터, 문장과 레이팅 신뢰도", async ({ 
   const before = await state(page, session.token, session.record.id);
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto("/leaderboard");
-  const ranks = page.getByRole("list", { name: "전체 선수 순위" });
+  const ranks = page.getByRole("list", { name: "선수 순위" });
   const own = ranks.getByRole("listitem").filter({ hasText: "유월" });
   const globalRow = await own.innerText();
   expect(await ranks.getByRole("listitem").count()).toBeGreaterThan(1);
+  await expect(page.getByText(/^내 네트워크 · \d+명$/)).toBeVisible();
   await aboveMobileNav(ranks.getByRole("listitem").nth(3));
   await page.getByRole("button", { name: "친구와 나", exact: true }).click();
   await expect(ranks.getByRole("listitem")).toHaveCount(1);
@@ -245,6 +247,10 @@ test("내 대시보드, 기간 필터, 문장과 레이팅 신뢰도", async ({ 
     page.getByRole("heading", { name: "유월님의 코트" }),
   ).toBeVisible();
   await aboveMobileNav(page.getByText("Elo 변화", { exact: true }));
+  await expect(page.getByText(/^최근 \d경기 \d승$/)).toBeAttached();
+  await expect(
+    page.getByRole("heading", { name: "파트너와 라이벌", exact: true }),
+  ).toBeVisible();
   await aboveMobileNav(
     page.getByRole("button", { name: /번째 경기 상세/ }).nth(3),
   );
@@ -319,7 +325,7 @@ test("시즌 배치는 저장한 경기를 즉시 세고 Elo 순위와 LP 내역
   const opponent = await opponentSession(page);
   const start = await state(page, viewer.token, viewer.record.id);
   await page.goto("/leaderboard?kind=singles");
-  const leaderboard = page.getByRole("list", { name: "전체 선수 순위" });
+  const leaderboard = page.getByRole("list", { name: "선수 순위" });
   const own = leaderboard.getByRole("listitem").filter({ hasText: "유월" });
   await expect(own).toHaveCount(0);
 

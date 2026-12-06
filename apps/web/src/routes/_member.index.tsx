@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { MatchList } from "@/components/matches";
 import { PlayerRank } from "@/components/rank";
+import { Rivals } from "@/components/rivals";
 import {
   ErrorBox,
   FiltersBar,
@@ -56,17 +57,8 @@ function Home() {
       )}
       {user && state && (
         <>
-          <div className="grid gap-3 lg:grid-cols-2">
-            <RatingSummary state={state} />
-            <PlayerRank
-              season={state.season}
-              kind={filters.kind}
-              ranking={state.rankings.find(
-                (r) => r.playerId === user.id && r.kind === filters.kind,
-              )}
-            />
-          </div>
-          <div className="grid gap-3 lg:grid-cols-2">
+          <RatingSummary state={state} />
+          <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
             <section className="panel min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-lg font-bold">나의 최근 경기</h2>
@@ -81,6 +73,16 @@ function Home() {
             </section>
             <RatingChart state={state} />
           </div>
+          <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
+            <Rivals state={state} filters={filters} playerId={user.id} />
+            <PlayerRank
+              season={state.season}
+              kind={filters.kind}
+              ranking={state.rankings.find(
+                (r) => r.playerId === user.id && r.kind === filters.kind,
+              )}
+            />
+          </div>
         </>
       )}
       {error && <ErrorBox message={error} retry={refresh} />}
@@ -89,7 +91,7 @@ function Home() {
         <Button asChild variant="outline" className="h-11">
           <Link to="/leaderboard" search={{ kind: filters.kind }}>
             <Trophy />
-            전체 순위 보기
+            순위 보기
           </Link>
         </Button>
         <Button asChild variant="outline" className="h-11">

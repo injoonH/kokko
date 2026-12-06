@@ -1,9 +1,12 @@
 package kokko
 
 import (
+	"maps"
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/pocketbase/pocketbase/tools/security"
 )
 
 func TestRankedPlacementAndTierMovement(t *testing.T) {
@@ -81,7 +84,7 @@ func TestRankedApexSlotsAndKoreanRefresh(t *testing.T) {
 	if err := s.EnsureRanked(); err != nil {
 		t.Fatal(err)
 	}
-	mustMatch(t, s, ids[0], create(ids))
+	mustRecord(t, s, ids[0], create(ids))
 	const season = 1
 	total := []int{3600, 3600, 3300, 3200}
 	entries := map[string]ladderEntry{}
@@ -93,14 +96,25 @@ func TestRankedApexSlotsAndKoreanRefresh(t *testing.T) {
 		active[id] = true
 		projection.Entries = append(projection.Entries, entry)
 	}
-	day := settleApex(entries, active, season, Today(now))
-	if day.Challenger != ids[0] || day.Grandmaster != [2]string{ids[1], ids[2]} {
+	one := func(string) string { return "" }
+	day := settleApex(entries, active, one, season, Today(now))
+	if !maps.Equal(day.Apex, map[string]int{ids[0]: 9, ids[1]: 8, ids[2]: 8}) {
 		t.Fatal(day)
 	}
 	active[ids[0]] = false
-	other := settleApex(entries, active, season, Today(now))
-	if other.Challenger != ids[1] || other.Grandmaster != [2]string{ids[2], ids[3]} {
+	other := settleApex(entries, active, one, season, Today(now))
+	if !maps.Equal(other.Apex, map[string]int{ids[1]: 9, ids[2]: 8, ids[3]: 8}) {
 		t.Fatal("suspended players used a slot", other)
+	}
+	active[ids[0]] = true
+	split := settleApex(entries, active, func(id string) string {
+		if id == ids[0] || id == ids[2] {
+			return "a"
+		}
+		return "b"
+	}, season, Today(now))
+	if !maps.Equal(split.Apex, map[string]int{ids[0]: 9, ids[2]: 8, ids[1]: 9, ids[3]: 8}) {
+		t.Fatal("each play network should seat its own apex players", split)
 	}
 	projection.Days = []rankedDay{day}
 	if err := replaceRanked(s.App, "doubles", projection); err != nil {
@@ -187,5 +201,56 @@ func TestRankedCutoverReplayAndRollback(t *testing.T) {
 	after, err := rankedMatchGames(s.App, matchIDs)
 	if err != nil || !slices.Equal(games, after) {
 		t.Fatal("restart or retry changed the LP replay", games, after, err)
+	}
+}
+
+func TestPlayNetworksScopeRanks(t *testing.T) {
+	s, ids := setup(t)
+	s.RankedStart = "2026-10-01"
+	if err := s.EnsureRanked(); err != nil {
+		t.Fatal(err)
+	}
+	singles := func(a, b string) Mutation {
+		return Mutation{RequestID: security.RandomString(24), Action: "create", Kind: "singles", Date: "2026-10-12", A: []string{a}, B: []string{b}, ScoreA: 21, ScoreB: 15}
+	}
+	mustRecord(t, s, ids[0], singles(ids[0], ids[1]))
+	mustRecord(t, s, ids[2], singles(ids[2], ids[3]))
+	mustRecord(t, s, ids[2], singles(ids[2], ids[4]))
+	ranks, err := allRankings(s.App, ids[:5], "2026-10-12")
+	if err != nil {
+		t.Fatal(err)
+	}
+	places := map[string]int{}
+	for _, r := range ranks {
+		if r.Kind == "singles" {
+			places[r.PlayerID] = r.Rank
+		}
+	}
+	if places[ids[0]] != 1 || places[ids[2]] != 1 || places[ids[1]] != 2 {
+		t.Fatal("each winner should lead their own network", places)
+	}
+	board := func(actor string) (*boardScope, int) {
+		b, err := s.Leaderboard(actor, "singles", false, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b["network"].(*boardScope), len(b["rankings"].([]Ranking))
+	}
+	if n, rows := board(ids[0]); !n.Mine || n.Players != 2 || rows != 2 {
+		t.Fatal("players should see their own network", n, rows)
+	}
+	if n, rows := board(""); n.Mine || n.Players != 3 || rows != 3 {
+		t.Fatal("visitors should see the largest network", n, rows)
+	}
+	season, err := s.SeasonLeaderboard(ids[1], "singles", false, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := season["network"].(*boardScope); !n.Mine || len(season["rankings"].([]Ranking)) != 2 {
+		t.Fatal("the season board should share the network scope", season)
+	}
+	mustRecord(t, s, ids[0], singles(ids[0], ids[2]))
+	if n, rows := board(ids[1]); n.Players != 5 || rows != 5 {
+		t.Fatal("a cross-network game should merge the boards", n, rows)
 	}
 }

@@ -91,6 +91,7 @@ export type Point = {
   delta: number;
   label: string;
   score: string;
+  win: boolean;
 };
 export type State = {
   me: { id: string; role: string; serviceRole: string };
@@ -141,6 +142,7 @@ export type Social = {
 };
 export type Standings = {
   season?: RankedYear;
+  network?: { players: number; mine: boolean };
   profiles: Profile[];
   rankings: Ranking[];
   hasMore: boolean;

@@ -81,6 +81,10 @@ export function TierGuide() {
               마스터부터 LP가 누적돼요. 한국 날짜가 바뀌면 확정된 결과로 상위
               티어의 자리를 다시 정해요.
             </p>
+            <p>
+              순위와 상위 티어 자리는 경기로 이어진 선수끼리(네트워크) 정해요.
+              네트워크마다 그랜드마스터 2자리와 챌린저 1자리가 있어요.
+            </p>
             <p>시즌 랭크는 새 시즌의 배치부터 시작하고, 누적 Elo는 이어져요.</p>
           </div>
           <Button
@@ -140,7 +144,7 @@ export function PlayerRank({
               <p className="text-sm text-muted-foreground">
                 {pending
                   ? `배치 중 ${rank.games}/${season.placementGames}`
-                  : `${rank.current.lp.toLocaleString("ko-KR")} LP${rank.rank ? ` · 전체 ${rank.rank}위` : ""}`}
+                  : `${rank.current.lp.toLocaleString("ko-KR")} LP${rank.rank ? ` · 네트워크 ${rank.rank}위` : ""}`}
               </p>
             )}
           </div>

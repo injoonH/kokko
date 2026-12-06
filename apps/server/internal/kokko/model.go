@@ -100,6 +100,7 @@ type Point struct {
 	Delta  float64 `json:"delta"`
 	Label  string  `json:"label"`
 	Score  string  `json:"score"`
+	Win    bool    `json:"win"`
 }
 type Stats struct {
 	Games     int     `json:"games"`

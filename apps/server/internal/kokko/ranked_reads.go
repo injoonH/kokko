@@ -69,39 +69,33 @@ func rankedYear(app core.App, today string) (*RankedYear, error) {
 // Choose the last completed Korean playing date per discipline. A result
 // played today changes LP immediately, with competitive seats re-evaluated
 // when that date ends. Late edits rebuild the affected date snapshots.
+// Places count within the player's play network.
 const rankedRowsQuery = `
-WITH daily AS (
- SELECT d.* FROM kokko_rank_days d
- WHERE d.season={:season} AND d.played_on=(
-  SELECT MAX(history.played_on) FROM kokko_rank_days history
-  WHERE history.season=d.season AND history.kind=d.kind AND history.played_on<{:today}
- )
+WITH settled AS (
+ SELECT kind, MAX(played_on) AS played_on FROM kokko_rank_days
+ WHERE season={:season} AND played_on<{:today} GROUP BY kind
 ), badges AS (
- SELECT r.*, u.status='active' AS active,
-  CASE WHEN a.challenger=r.player_id THEN 9
-       WHEN r.player_id IN (a.grandmaster_a,a.grandmaster_b) THEN 8
-       ELSE MIN(7,r.points/{:tier_lp}) END AS tier,
+ SELECT r.*, u.status='active' AS active, COALESCE(n.network,r.player_id) AS network,
+  COALESCE((SELECT a.tier FROM kokko_rank_apex a JOIN settled s ON s.kind=a.kind AND s.played_on=a.played_on
+   WHERE a.season=r.season AND a.kind=r.kind AND a.player_id=r.player_id), MIN(7,r.points/{:tier_lp})) AS tier,
   u.status='active' AND r.games>={:placements} AS placed
  FROM kokko_rank_entries r JOIN users u ON u.id=r.player_id
- LEFT JOIN daily a ON a.season=r.season AND a.kind=r.kind
+ LEFT JOIN kokko_networks n ON n.kind=r.kind AND n.player_id=r.player_id
  WHERE r.season={:season}
 ), positions AS (
  SELECT badges.*, CASE WHEN placed THEN RANK() OVER (
-  PARTITION BY kind ORDER BY placed DESC,tier DESC,points DESC
+  PARTITION BY kind,network ORDER BY placed DESC,tier DESC,points DESC
  ) ELSE 0 END AS place
  FROM badges
 )
 SELECT p.player_id,p.kind,p.season,p.points,p.games,p.peak,p.tier,p.place,
- CASE WHEN EXISTS (SELECT 1 FROM kokko_rank_days d WHERE d.season=p.season AND d.kind=p.kind
-      AND d.played_on<{:today} AND d.challenger=p.player_id) THEN 9
-      WHEN EXISTS (SELECT 1 FROM kokko_rank_days d WHERE d.season=p.season AND d.kind=p.kind
-      AND d.played_on<{:today} AND p.player_id IN (d.grandmaster_a,d.grandmaster_b)) THEN 8
-      ELSE MIN(7,p.peak/{:tier_lp}) END AS peak_tier
+ COALESCE((SELECT MAX(a.tier) FROM kokko_rank_apex a WHERE a.season=p.season AND a.kind=p.kind
+  AND a.played_on<{:today} AND a.player_id=p.player_id), MIN(7,p.peak/{:tier_lp})) AS peak_tier
 FROM positions p
 `
 
 // Scope is applied after the window function, so friends and pages keep the
-// same public positions they had on the complete ladder.
+// same network positions they had on the complete ladder.
 func rankedRows(app core.App, year *RankedYear, today, scope string, params dbx.Params) ([]rankRow, error) {
 	if year == nil || !year.Active {
 		return nil, nil
@@ -153,8 +147,13 @@ func (s *Service) SeasonLeaderboard(actor, kind string, friends bool, page int) 
 			return err
 		}
 		result["season"] = year
-		params := dbx.Params{"kind": kind, "offset": page * 25}
-		scope := "WHERE p.active AND p.kind={:kind}"
+		network, err := boardNetwork(app, actor, kind)
+		if err != nil || network == nil {
+			return err
+		}
+		result["network"] = network
+		params := dbx.Params{"kind": kind, "offset": page * 25, "network": network.ID}
+		scope := "WHERE p.active AND p.kind={:kind} AND p.network={:network}"
 		if friends {
 			if _, err := member(app, actor, false); err != nil {
 				return err
@@ -200,4 +199,23 @@ func (s *Service) SeasonLeaderboard(actor, kind string, friends bool, page int) 
 		return nil
 	})
 	return result, err
+}
+
+type boardScope struct {
+	ID      string `db:"network" json:"-"`
+	Players int    `db:"players" json:"players"`
+	Mine    bool   `db:"mine" json:"mine"`
+}
+
+// boardNetwork picks the viewer's play network for a discipline, or the
+// largest one for visitors who have not played it yet.
+func boardNetwork(app core.App, actor, kind string) (*boardScope, error) {
+	var rows []boardScope
+	err := app.DB().NewQuery(`SELECT n.network,COUNT(*) AS players,MAX(n.player_id={:actor}) AS mine
+FROM kokko_networks n JOIN users u ON u.id=n.player_id AND u.status='active'
+WHERE n.kind={:k} GROUP BY n.network ORDER BY mine DESC,players DESC,n.network LIMIT 1`).Bind(dbx.Params{"k": kind, "actor": actor}).All(&rows)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	return &rows[0], nil
 }

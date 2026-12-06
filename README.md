@@ -20,7 +20,7 @@ New contributors and coding agents should start with the [portable project hando
 - **Match history:** filter by player, match type, period, and result; inspect individual rating changes.
 - **Immediate results:** saving a game or a correction updates history, Elo and seasonal LP together.
 - **Ranked seasons:** complete five placements per discipline, climb with LP, and see your current and peak rank. Lifetime Elo remains available for predictions, history and standings. [Season rules](docs/RANKED.md)
-- **Global leaderboard:** open **전체 순위** for public doubles and singles standings, or filter to friends with global places intact. The header avatar menu opens your profile or Settings.
+- **Network leaderboard:** open **순위** for doubles and singles standings among players linked by recorded games, or filter to friends with network places intact. [Why networks](docs/DECISIONS.md#30-rank-within-play-networks) The header avatar menu opens your profile or Settings.
 - **Player statistics:** separate singles/doubles rankings, rating charts, win rates, partner statistics, and head-to-head results.
 - **Friends and discovery:** request/accept friends, prioritize them in quick entry and attendance, or search any active player by nickname/#handle. Friendship is optional for matches.
 - **Public profiles and moderation:** exact statistics, charts and activity; edit your own name/photo. Service administrators rename members and review private reports or void invalid results with a reason.

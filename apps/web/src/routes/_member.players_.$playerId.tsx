@@ -72,8 +72,15 @@ function PlayerView({
         </Link>
       )}
       <FiltersBar filters={filters} onChange={(f) => navigate({ search: f })} />
+      <RatingSummary state={state} />
+      <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
+        <RatingChart state={state} />
+        <section className="panel min-w-0">
+          <h2 className="mb-1 text-lg font-bold">최근 경기</h2>
+          <MatchList state={state} refresh={refresh} limit={10} />
+        </section>
+      </div>
       <div className="grid gap-3 lg:grid-cols-2">
-        <RatingSummary state={state} />
         <PlayerRank
           season={state.season}
           kind={filters.kind}
@@ -81,13 +88,6 @@ function PlayerView({
             (r) => r.playerId === playerId && r.kind === filters.kind,
           )}
         />
-      </div>
-      <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
-        <RatingChart state={state} />
-        <section className="panel min-w-0">
-          <h2 className="mb-1 text-lg font-bold">최근 경기</h2>
-          <MatchList state={state} refresh={refresh} limit={10} />
-        </section>
       </div>
       <PlayerActivity
         key={playerId}
