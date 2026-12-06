@@ -314,7 +314,21 @@ docker compose up -d app
 
 Replace `USER_ID` with the intended member's ID and quote nicknames containing spaces. Nicknames must contain 1–20 characters after trimming surrounding whitespace. The command changes only the public nickname, preserves the profile photo and match/rating history, and also works for suspended members who already have a profile. Refresh the website to see the new name. `members` lists current public nicknames, falling back to Google names for accounts that have not activated a profile. When deploying published images, pull the updated image instead of running the build step.
 
-To suspend a member, stop the app, run `docker compose run --rm app suspend USER_ID`, and start it again. For local development, run the corresponding `go run . invite`, `go run . members`, `go run . promote USER_ID`, or `go run . rename USER_ID "New nickname"` command from `apps/server`, with the development server stopped and the same environment loaded.
+To suspend a member, stop the app, run `docker compose run --rm app suspend USER_ID`, and start it again.
+
+To handle a deletion request (the [privacy policy](apps/web/public/privacy.html) promises 10 days), back up first and run `erase`:
+
+```sh
+docker compose stop app
+docker compose run --rm app backup
+docker compose run --rm app members
+docker compose run --rm app erase USER_ID
+docker compose up -d app
+```
+
+`erase` removes the login links, email, provider name, profile photo, handle, friendships and blocks, signs out every session and suspends the account. The player's games, rating history and ratings stay, shown as 탈퇴한 회원, so other players' Elo and LP do not change. The same Google or Kakao account can later sign up again as a new player. The command is irreversible except by restoring the backup, and repeating it is harmless. Reply to the requester once it is done.
+
+For local development, run the corresponding `go run . invite`, `go run . members`, `go run . promote USER_ID`, or `go run . rename USER_ID "New nickname"` command from `apps/server`, with the development server stopped and the same environment loaded.
 
 PocketBase's `/_/` admin page is blocked whenever `KOKKO_PUBLIC_URL` is set. A kokko administrator is not a PocketBase superuser; a superuser account is not needed for normal operation. The local admin page at `http://localhost:8090/_/` is available when that variable is unset and requires a separate superuser account. Domain data uses custom SQL tables and is not editable through PocketBase's standard collection screens.
 

@@ -560,16 +560,82 @@ func (s *Service) Suspend(id string) error {
 		if err != nil {
 			return err
 		}
-		u.Set("status", "suspended")
-		if err := app.Save(u); err != nil {
-			return err
-		}
-		rules, err := readRankRules(app)
+		return suspend(app, u)
+	})
+}
+func suspend(app core.App, u *core.Record) error {
+	u.Set("status", "suspended")
+	if err := app.Save(u); err != nil {
+		return err
+	}
+	rules, err := readRankRules(app)
+	if err != nil {
+		return err
+	}
+	return refreshRanked(app, rules)
+}
+
+// ErasedNickname replaces the public name of an erased account.
+const ErasedNickname = "탈퇴한 회원"
+
+// Erase is the offline operator action for a deletion request, as promised in
+// /privacy.html: it removes login links, email, provider name, photo, handle,
+// friendships and blocks, signs out every session and suspends the account.
+// Games, rating history and current ratings stay so other players' Elo and LP
+// do not change. It returns the previous public nickname.
+func (s *Service) Erase(id string) (string, error) {
+	var previous string
+	err := s.App.RunInTransaction(func(app core.App) error {
+		u, err := app.FindRecordById("users", id)
 		if err != nil {
 			return err
 		}
-		return refreshRanked(app, rules)
+		previous = u.GetString("name")
+		_ = app.DB().NewQuery("SELECT nickname FROM kokko_profiles WHERE id={:id}").Bind(dbx.Params{"id": id}).Row(&previous)
+		links, err := app.FindAllExternalAuthsByRecord(u)
+		if err != nil {
+			return err
+		}
+		for _, link := range links {
+			if err = app.Delete(link); err != nil {
+				return err
+			}
+		}
+		for _, clear := range []func(*core.Record) error{app.DeleteAllAuthOriginsByRecord, app.DeleteAllMFAsByRecord, app.DeleteAllOTPsByRecord} {
+			if err = clear(u); err != nil {
+				return err
+			}
+		}
+		u.SetEmail("")
+		u.SetVerified(false)
+		u.Set("name", "")
+		u.RefreshTokenKey()
+		if err = suspend(app, u); err != nil {
+			return err
+		}
+		p := dbx.Params{"id": id, "n": ErasedNickname}
+		for _, q := range []string{
+			"DELETE FROM kokko_friendships WHERE a={:id} OR b={:id}",
+			"DELETE FROM kokko_blocks WHERE actor={:id} OR target={:id}",
+			"DELETE FROM kokko_player_handles WHERE player_id={:id}",
+		} {
+			if err = exec(app, q, p); err != nil {
+				return err
+			}
+		}
+		result, err := app.DB().NewQuery("UPDATE kokko_profiles SET nickname={:n},avatar='' WHERE id={:id}").Bind(p).Execute()
+		if err != nil {
+			return err
+		}
+		if n, err := result.RowsAffected(); err != nil || n == 0 {
+			return err // A pending signup has no profile, handle or games.
+		}
+		if err = ensureHandle(app, id); err != nil {
+			return err
+		}
+		return profileChanged(app, id)
 	})
+	return previous, err
 }
 
 // RenameMember is an offline server-operator action, not a member-facing API.

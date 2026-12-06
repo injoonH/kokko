@@ -157,6 +157,19 @@ func main() {
 			return nil
 		},
 	})
+	app.RootCmd.AddCommand(&cobra.Command{
+		Use:   "erase USER_ID",
+		Args:  cobra.ExactArgs(1),
+		Short: "Delete an account's personal data and keep its games anonymized (stop the server and back up first)",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			previous, err := s.Erase(args[0])
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Erased %s (%q). Games remain as %q.\n", args[0], previous, kokko.ErasedNickname)
+			return nil
+		},
+	})
 	app.RootCmd.AddCommand(&cobra.Command{Use: "members", Short: "List member IDs and display nicknames for operator actions", RunE: func(cmd *cobra.Command, args []string) error {
 		rows := []struct {
 			ID       string `db:"id"`
