@@ -21,9 +21,12 @@ function Leaderboard() {
   const activeView = view ?? "ranked";
   return (
     <div className="space-y-3">
-      <h1 id="global-standings" className="page-title">
-        전체 {kind === "doubles" ? "복식" : "단식"} 순위
-      </h1>
+      <div>
+        <h1 id="global-standings" className="page-title">
+          {kind === "doubles" ? "복식" : "단식"} 순위
+        </h1>
+        <p className="muted">경기로 이어진 선수끼리 순위를 매겨요.</p>
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <nav aria-label="순위 종목" className="segmented">
           {(["doubles", "singles"] as const).map((k) => (

@@ -299,7 +299,7 @@ func replaceRatings(app core.App, kind string, rs []Rating, ranks []Ranking) err
 			return err
 		}
 	}
-	return nil
+	return replaceNetworks(app, kind, rs)
 }
 
 // EnsureRatings is called after schema migrations and before the HTTP server

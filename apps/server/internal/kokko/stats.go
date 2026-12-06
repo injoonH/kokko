@@ -286,7 +286,7 @@ func ComputeStats(ms []Match, rs []Rating, ranks []Ranking, profiles []Profile, 
 			}
 			return strings.Join(n, " · ")
 		}
-		st.Points = append(st.Points, Point{ID: m.ID, Date: m.Date, Order: m.Order, Rating: r.After, Delta: r.Delta, Label: label(m.A) + " vs " + label(m.B), Score: fmt.Sprintf("%d : %d", m.ScoreA, m.ScoreB)})
+		st.Points = append(st.Points, Point{ID: m.ID, Date: m.Date, Order: m.Order, Rating: r.After, Delta: r.Delta, Label: label(m.A) + " vs " + label(m.B), Score: fmt.Sprintf("%d : %d", m.ScoreA, m.ScoreB), Win: win})
 		own, opp := m.A, m.B
 		if slices.Contains(m.B, player) {
 			own, opp = m.B, m.A

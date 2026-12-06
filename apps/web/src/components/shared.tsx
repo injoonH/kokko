@@ -338,8 +338,10 @@ export function RatingChart({ state }: { state: State }) {
     </section>
   );
 }
+// Personal progress leads; rank is context within the play network.
 export function RatingSummary({ state }: { state: State }) {
   const s = state.stats;
+  const form = s.points.filter((p) => p.id !== "baseline").slice(-5);
   const cell = "min-w-max flex-1 px-2 py-2 sm:px-3";
   const value =
     "text-lg leading-6 font-semibold whitespace-nowrap sm:text-2xl sm:leading-8";
@@ -349,28 +351,51 @@ export function RatingSummary({ state }: { state: State }) {
       aria-label="경기 통계"
     >
       <div className={`${cell} bg-card`}>
-        <dt className="text-[13px] text-muted-foreground">현재 Elo</dt>
-        <dd className={value}>
-          {Math.round(s.current).toLocaleString("ko-KR")}
-        </dd>
-        {s.rank > 0 && (
-          <dd className="text-xs text-muted-foreground">전체 {s.rank}위</dd>
-        )}
-      </div>
-      <div className={`${cell} bg-card`}>
-        <dt className="text-[13px] text-muted-foreground">경기 수</dt>
-        <dd className={value}>{s.games.toLocaleString("ko-KR")}</dd>
+        <dt className="text-[13px] text-muted-foreground">Elo 변화</dt>
+        <dd className={value}>{signed(s.change)}</dd>
         <dd className="text-xs text-muted-foreground">
-          {s.wins}승 {s.losses}패
+          {s.games.toLocaleString("ko-KR")}경기
         </dd>
       </div>
       <div className={`${cell} bg-card`}>
         <dt className="text-[13px] text-muted-foreground">승률</dt>
         <dd className={value}>{s.winRate.toFixed(0)}%</dd>
+        <dd className="text-xs text-muted-foreground">
+          {s.wins}승 {s.losses}패
+        </dd>
       </div>
       <div className={`${cell} bg-card`}>
-        <dt className="text-[13px] text-muted-foreground">Elo 변화</dt>
-        <dd className={value}>{signed(s.change)}</dd>
+        <dt className="text-[13px] text-muted-foreground">최근 흐름</dt>
+        <dd className="flex h-6 items-center gap-0.5 sm:h-8">
+          {form.length ? (
+            <>
+              <span className="sr-only">
+                최근 {form.length}경기 {form.filter((p) => p.win).length}승
+              </span>
+              {form.map((p) => (
+                <span
+                  key={p.id}
+                  aria-hidden="true"
+                  className={`grid size-6 place-items-center rounded-full text-xs font-semibold ${p.win ? "bg-foreground text-background" : "bg-muted text-muted-foreground"}`}
+                >
+                  {p.win ? "승" : "패"}
+                </span>
+              ))}
+            </>
+          ) : (
+            "—"
+          )}
+        </dd>
+        <dd className="text-xs text-muted-foreground">오른쪽이 최근</dd>
+      </div>
+      <div className={`${cell} bg-card`}>
+        <dt className="text-[13px] text-muted-foreground">현재 Elo</dt>
+        <dd className={value}>
+          {Math.round(s.current).toLocaleString("ko-KR")}
+        </dd>
+        {s.rank > 0 && (
+          <dd className="text-xs text-muted-foreground">네트워크 {s.rank}위</dd>
+        )}
       </div>
     </dl>
   );

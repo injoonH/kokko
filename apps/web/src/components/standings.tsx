@@ -41,7 +41,7 @@ export function Standings({
                     setPage(0);
                   }}
                 >
-                  {value ? "친구와 나" : "전체"}
+                  {value ? "친구와 나" : "네트워크"}
                 </button>
               ))}
             </fieldset>
@@ -54,13 +54,22 @@ export function Standings({
           )}
         </div>
       )}
+      {data?.network && (
+        <p className="muted py-1">
+          {data.network.mine ? "내 네트워크" : "가장 큰 네트워크"} ·{" "}
+          {data.network.players.toLocaleString("ko-KR")}명
+          {signedIn &&
+            !data.network.mine &&
+            " · 이 종목 경기를 기록하면 내 네트워크가 보여요."}
+        </p>
+      )}
       {error ? (
         <ErrorBox message={error} retry={refresh} />
       ) : !data ? (
         <Loading />
       ) : (
         <>
-          <ol aria-label="전체 선수 순위" className="divide-y">
+          <ol aria-label="선수 순위" className="divide-y">
             {data.rankings.map((r) => {
               const p = data.profiles.find((p) => p.id === r.playerId);
               const rank = season && r.seasonRank;

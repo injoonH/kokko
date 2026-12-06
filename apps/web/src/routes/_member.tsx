@@ -32,7 +32,7 @@ function Layout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const nav = [
     { to: "/" as const, label: "홈", icon: Home },
-    { to: "/leaderboard" as const, label: "전체 순위", icon: Trophy },
+    { to: "/leaderboard" as const, label: "순위", icon: Trophy },
     { to: "/history" as const, label: "경기 기록", icon: ListOrdered },
     { to: "/friends" as const, label: "친구", icon: Users },
   ];

@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-06
+
+### Changed
+
+- Ranks count within play networks: the players linked by any chain of recorded games in a discipline, partners included. Elo only compares players connected this way, so separate friend groups no longer share one global order. Elo and season places, the leaderboard, and the Grandmaster and Challenger slots (two and one per network) use the network. Visitors and players without games in a discipline see the largest network. A game between two networks merges them.
+- Home and profiles lead with personal progress. The stats row starts with the Elo change over the selected period, then win rate, the last five results and current Elo with its network place. Home adds the most frequent partners and opponents, and the season rank card follows as context.
+- The navigation tab is now **순위**. The friends filter applies within the network, and `/api/kokko/arena/leaderboard` reports the shown network's size and whether it is the viewer's own.
+
+### Deployment
+
+- Upgrade to `ghcr.io/injoonh/kokko:v2.8.0` and keep `KOKKO_PUBLIC_SIGNUP: "true"`. An additive migration creates the derived `kokko_networks` and `kokko_rank_apex` tables, and startup fills them from match history. No environment change. An image rollback to v2.7.0 rebuilds that version's global slots at startup.
+
 ## [2.7.0] - 2026-12-06
 
 ### Added
