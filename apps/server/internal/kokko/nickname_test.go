@@ -239,3 +239,82 @@ func TestAdminNicknameHTTP(t *testing.T) {
 		t.Fatal("a previously issued admin token bypassed current permissions", w.Code)
 	}
 }
+
+func TestEraseRemovesPersonalDataAndKeepsGames(t *testing.T) {
+	s, ids := setup(t)
+	m := mustMatch(t, s, ids[0], create(ids))
+	a, b := min(ids[0], ids[1]), max(ids[0], ids[1])
+	for _, q := range []string{
+		"UPDATE kokko_profiles SET avatar='photo' WHERE id={:e}",
+		"INSERT INTO kokko_friendships(a,b,requested_by,status) VALUES({:a},{:b},{:a},'friends')",
+		"INSERT INTO kokko_blocks(actor,target) VALUES({:e},{:o})",
+	} {
+		if err := exec(s.App, q, dbx.Params{"a": a, "b": b, "e": ids[1], "o": ids[5]}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ensureHandle(s.App, ids[1]); err != nil { // Onboarding creates handles; setup does not.
+		t.Fatal(err)
+	}
+	ratings := func() string {
+		var rows []struct {
+			ID     string  `db:"player_id"`
+			Kind   string  `db:"kind"`
+			Rating float64 `db:"rating"`
+		}
+		if err := s.App.DB().NewQuery("SELECT player_id,kind,rating FROM kokko_ratings ORDER BY player_id,kind").All(&rows); err != nil {
+			t.Fatal(err)
+		}
+		out, _ := json.Marshal(rows)
+		return string(out)
+	}
+	handle := func() (h string) {
+		if err := s.App.DB().NewQuery("SELECT handle FROM kokko_player_handles WHERE player_id={:id}").Bind(dbx.Params{"id": ids[1]}).Row(&h); err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	beforeRatings, beforeHandle := ratings(), handle()
+	u, err := s.App.FindRecordById("users", ids[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	beforeKey := u.TokenKey()
+
+	previous, err := s.Erase(ids[1])
+	if err != nil || previous != "선수1" {
+		t.Fatal("erase failed or reported the wrong nickname", previous, err)
+	}
+	if u, err = s.App.FindRecordById("users", ids[1]); err != nil {
+		t.Fatal(err)
+	}
+	if u.Email() != "" || u.Verified() || u.GetString("name") != "" || u.GetString("status") != "suspended" || u.TokenKey() == beforeKey {
+		t.Fatal("account fields were not erased or sessions stay valid")
+	}
+	if links, err := s.App.FindAllExternalAuthsByRecord(u); err != nil || len(links) != 0 {
+		t.Fatal("login links remain", links, err)
+	}
+	var profile struct {
+		Nickname string `db:"nickname"`
+		Avatar   string `db:"avatar"`
+	}
+	if err = s.App.DB().NewQuery("SELECT nickname,avatar FROM kokko_profiles WHERE id={:id}").Bind(dbx.Params{"id": ids[1]}).One(&profile); err != nil {
+		t.Fatal(err)
+	}
+	if profile.Nickname != ErasedNickname || profile.Avatar != "" || handle() == beforeHandle {
+		t.Fatal("public profile still identifies the player", profile)
+	}
+	var n int
+	if err = s.App.DB().NewQuery("SELECT (SELECT COUNT(*) FROM kokko_friendships WHERE a={:id} OR b={:id})+(SELECT COUNT(*) FROM kokko_blocks WHERE actor={:id} OR target={:id})").Bind(dbx.Params{"id": ids[1]}).Row(&n); err != nil || n != 0 {
+		t.Fatal("friendships or blocks remain", n, err)
+	}
+	if err = s.App.DB().NewQuery("SELECT COUNT(*) FROM kokko_participants WHERE match_id={:m} AND player_id={:id}").Bind(dbx.Params{"m": m.ID, "id": ids[1]}).Row(&n); err != nil || n != 1 {
+		t.Fatal("the erased player's game was removed", n, err)
+	}
+	if ratings() != beforeRatings {
+		t.Fatal("erasing an account changed ratings")
+	}
+	if _, err = s.Erase(ids[1]); err != nil {
+		t.Fatal("repeating an erase failed", err)
+	}
+}

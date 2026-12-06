@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-06
+
+### Added
+
+- `kokko erase USER_ID` operator command for account deletion requests, as the privacy policy describes. In one transaction it removes the login links, email, provider name, photo, handle, friendships and blocks, signs out every session and suspends the account. Games and ratings stay under 탈퇴한 회원, so nobody else's Elo or LP changes.
+
+### Deployment
+
+- Upgrade the Compose image to `ghcr.io/injoonh/kokko:v2.6.0` and keep `KOKKO_PUBLIC_SIGNUP: "true"`. No migration or environment change. Run `erase` with the app stopped and after a backup; see the README.
+
 ## [2.5.0] - 2026-12-05
 
 ### Added
